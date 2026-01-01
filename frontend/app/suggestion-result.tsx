@@ -3,9 +3,10 @@ import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { Ionicons } from '@expo/vector-icons';
+import { ResizeMode, Video } from 'expo-av';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, Layout, ZoomIn } from 'react-native-reanimated';
 
@@ -18,6 +19,18 @@ interface SuggestionData {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
+const MOOD_VIDEOS = {
+    good: require('@/assets/videos/good.mp4'),
+    mid: require('@/assets/videos/mid.mp4'),
+    bad: require('@/assets/videos/bad.mp4'),
+};
+
+const MOOD_TEXT = {
+    good: '不错',
+    mid: '平静',
+    bad: '低落',
+};
+
 export default function SuggestionResultScreen() {
     const router = useRouter();
     const { completeDailySession, saveMoodRecord } = useApp();
@@ -25,6 +38,8 @@ export default function SuggestionResultScreen() {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
     const theme = Colors[colorScheme ?? 'light'];
+    const [isPlaying, setIsPlaying] = useState(false);
+    const videoRef = useRef(null);
 
     let suggestionData: SuggestionData | null = null;
     try {
@@ -135,6 +150,55 @@ export default function SuggestionResultScreen() {
                             <ThemedText style={styles.actionText}>{item.replaceAll("**", "")}</ThemedText>
                         </View>
                     ))}
+                </Animated.View>
+
+                {/* 炼金仪式 */}
+                <Animated.View
+                    entering={FadeInUp.delay(500).duration(800)}
+                    layout={Layout.springify()}
+                    style={styles.sectionContainer}
+                >
+                    <ThemedText style={styles.sectionHeader}>炼金仪式</ThemedText>
+                    <ThemedText style={styles.ritualDescription}>
+                        今天的情绪是{MOOD_TEXT[moodType]}，让我们一起击碎情绪原石的外壳吧！
+                    </ThemedText>
+                    <View style={[styles.videoContainer, { backgroundColor: isDark ? '#000' : '#F0F0F0' }]}>
+                        <Video
+                            ref={videoRef}
+                            style={styles.video}
+                            source={MOOD_VIDEOS[moodType]}
+                            useNativeControls={false}
+                            resizeMode={ResizeMode.COVER}
+                            isLooping={false}
+                            shouldPlay={isPlaying}
+                            onPlaybackStatusUpdate={(status) => {
+                                if (status.isLoaded && status.didJustFinish) {
+                                    setIsPlaying(false);
+                                    // 视频播放结束，重置到开头，以便下次点击可以重新播放
+                                    // @ts-ignore
+                                    videoRef.current?.setPositionAsync(0);
+                                }
+                            }}
+                        />
+                        {!isPlaying && (
+                            <TouchableOpacity
+                                style={styles.playButtonOverlay}
+                                onPress={() => setIsPlaying(true)}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.playButtonCircle}>
+                                    <Ionicons name="play" size={40} color="#FFF" style={{ marginLeft: 4 }} />
+                                </View>
+                            </TouchableOpacity>
+                        )}
+                        {isPlaying && (
+                            <TouchableOpacity
+                                style={StyleSheet.absoluteFill}
+                                onPress={() => setIsPlaying(false)}
+                                activeOpacity={1}
+                            />
+                        )}
+                    </View>
                 </Animated.View>
 
                 {/* 推荐视频关键词 */}
@@ -282,6 +346,13 @@ const styles = StyleSheet.create({
         marginLeft: 4,
         opacity: 0.9,
     },
+    ritualDescription: {
+        fontSize: 15,
+        marginBottom: 16,
+        marginLeft: 4,
+        opacity: 0.8,
+        lineHeight: 22,
+    },
     actionItem: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -296,6 +367,34 @@ const styles = StyleSheet.create({
         fontSize: 15,
         flex: 1,
         lineHeight: 22,
+    },
+    videoContainer: {
+        width: '100%',
+        aspectRatio: 4 / 3,
+        borderRadius: 20,
+        overflow: 'hidden',
+        position: 'relative',
+    },
+    video: {
+        flex: 1,
+        width: '100%',
+        height: '100%',
+    },
+    playButtonOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.2)',
+    },
+    playButtonCircle: {
+        width: 70,
+        height: 70,
+        borderRadius: 35,
+        backgroundColor: 'rgba(255,255,255,0.3)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.5)',
     },
     keywordContainer: {
         flexDirection: 'row',

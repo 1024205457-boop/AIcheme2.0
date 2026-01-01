@@ -326,23 +326,6 @@ export default function ProfileScreen() {
                     entering={FadeInUp.delay(600).duration(800)}
                     style={styles.buttonSection}
                 >
-                    {/* 测试按钮 */}
-                    <TouchableOpacity
-                        style={styles.testButtonContainer}
-                        onPress={resetDailySession}
-                        activeOpacity={0.8}
-                    >
-                        <LinearGradient
-                            colors={['rgba(247, 187, 56, 0.15)', 'rgba(247, 187, 56, 0.05)']}
-                            style={styles.testButton}
-                        >
-                            <Ionicons name="refresh" size={20} color={theme.tint} style={{ marginRight: 8 }} />
-                            <ThemedText style={[styles.testButtonText, { color: theme.tint }]}>
-                                重置今日对话状态 (测试用)
-                            </ThemedText>
-                        </LinearGradient>
-                    </TouchableOpacity>
-
                     {/* 退出登录按钮 */}
                     <TouchableOpacity
                         style={styles.logoutButtonContainer}
