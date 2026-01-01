@@ -35,8 +35,9 @@ function RootLayoutNav() {
         }
       } else {
         // Logged in, onboarded, and daily session done.
-        // If we are in auth, onboarding, or video-session (after completion), go to tabs
-        if (inAuthGroup || inOnboarding || inVideoSession || inGuide) {
+        // If we are in auth, onboarding, or guide, go to tabs
+        // Allow video-session to be accessed anytime
+        if (inAuthGroup || inOnboarding || inGuide) {
           router.replace('/(tabs)');
         }
       }
