@@ -111,3 +111,18 @@ class QuestionResponse(BaseModel):
     success: bool = Field(description="是否成功")
     message: str = Field(description="消息")
     data: Optional[dict] = Field(default=None, description="返回数据")
+
+
+# ==================== 建议生成相关模型 ====================
+
+class SuggestionRequest(BaseModel):
+    """建议生成请求模型"""
+    transcription: str = Field(description="用户的文字内容（视频转录）")
+    emotion_tags: Optional[list] = Field(default=None, description="情感标签列表")
+
+
+class SuggestionResponse(BaseModel):
+    """建议生成响应模型"""
+    success: bool = Field(description="是否成功")
+    message: str = Field(description="消息")
+    data: Optional[dict] = Field(default=None, description="返回数据")
