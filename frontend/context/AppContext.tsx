@@ -1,6 +1,13 @@
 import { authService, User } from '@/services/auth';
+import { SuggestionResponse } from '@/services/suggestion';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+
+export interface MoodRecord {
+    date: string; // YYYY-MM-DD
+    moodType: 'good' | 'mid' | 'bad';
+    suggestion: SuggestionResponse;
+}
 
 type AppContextType = {
     isLoggedIn: boolean;
@@ -9,18 +16,21 @@ type AppContextType = {
     user: User | null;
     token: string | null;
     isLoading: boolean;
+    moodHistory: Record<string, MoodRecord>;
     login: (token: string, user: User) => Promise<void>;
     logout: () => Promise<void>;
     completeOnboarding: () => void;
     completeDailySession: () => void;
     resetDailySession: () => void;
     loadUserProfile: () => Promise<void>;
+    saveMoodRecord: (record: MoodRecord) => Promise<void>;
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const TOKEN_KEY = '@alcheme:token';
 const USER_KEY = '@alcheme:user';
+const MOOD_HISTORY_KEY = '@alcheme:mood_history';
 
 export const AppProvider = ({ children }: { children: ReactNode }) => {
     const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -29,6 +39,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
     const [token, setToken] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [moodHistory, setMoodHistory] = useState<Record<string, MoodRecord>>({});
 
     // 应用启动时恢复登录状态
     useEffect(() => {
@@ -39,6 +50,15 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         try {
             const savedToken = await AsyncStorage.getItem(TOKEN_KEY);
             const savedUser = await AsyncStorage.getItem(USER_KEY);
+            const savedMoodHistory = await AsyncStorage.getItem(MOOD_HISTORY_KEY);
+
+            if (savedMoodHistory) {
+                try {
+                    setMoodHistory(JSON.parse(savedMoodHistory));
+                } catch (e) {
+                    console.error('Failed to parse mood history:', e);
+                }
+            }
 
             if (savedToken && savedUser) {
                 setToken(savedToken);
@@ -116,6 +136,16 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
+    const saveMoodRecord = async (record: MoodRecord) => {
+        try {
+            const newHistory = { ...moodHistory, [record.date]: record };
+            setMoodHistory(newHistory);
+            await AsyncStorage.setItem(MOOD_HISTORY_KEY, JSON.stringify(newHistory));
+        } catch (error) {
+            console.error('Failed to save mood record:', error);
+        }
+    };
+
     const completeOnboarding = () => setHasOnboarded(true);
     const completeDailySession = () => setHasDailySession(true);
     const resetDailySession = () => setHasDailySession(false);
@@ -129,12 +159,14 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
                 user,
                 token,
                 isLoading,
+                moodHistory,
                 login,
                 logout,
                 completeOnboarding,
                 completeDailySession,
                 resetDailySession,
                 loadUserProfile,
+                saveMoodRecord,
             }}
         >
             {children}

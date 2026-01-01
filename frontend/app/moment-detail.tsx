@@ -1,6 +1,7 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
+import { SuggestionResponse } from '@/services/suggestion';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -50,9 +51,18 @@ export default function MomentDetailScreen() {
     const isDark = colorScheme === 'dark';
     const theme = Colors[colorScheme ?? 'light'];
 
-    const { day, month, year, mood, moodType } = params;
+    const { day, month, year, mood, moodType, suggestionData } = params;
     const moodTypeStr = (moodType as 'good' | 'mid' | 'bad') || 'good';
     const moodInfo = MOOD_DESCRIPTIONS[moodTypeStr];
+
+    let realSuggestion: SuggestionResponse | null = null;
+    try {
+        if (suggestionData) {
+            realSuggestion = JSON.parse(suggestionData as string);
+        }
+    } catch (e) {
+        console.error('Failed to parse suggestion data', e);
+    }
 
     return (
         <ThemedView style={styles.container}>
@@ -101,7 +111,7 @@ export default function MomentDetailScreen() {
                             resizeMode="contain"
                         />
                     </View>
-                    <ThemedText style={styles.moodEmoji}>{mood}</ThemedText>
+                    {mood && <ThemedText style={styles.moodEmoji}>{mood}</ThemedText>}
                     <View style={[styles.moodTypeBadge, { backgroundColor: `${moodInfo.color}20` }]}>
                         <ThemedText style={[styles.moodTypeText, { color: moodInfo.color }]}>
                             {moodInfo.title}
@@ -116,10 +126,12 @@ export default function MomentDetailScreen() {
                 >
                     <View style={styles.descriptionHeader}>
                         <Ionicons name="chatbubble-ellipses" size={24} color={moodInfo.color} />
-                        <ThemedText style={styles.descriptionTitle}>心情分析</ThemedText>
+                        <ThemedText style={styles.descriptionTitle}>
+                            {realSuggestion ? 'AI 专属建议' : '心情分析'}
+                        </ThemedText>
                     </View>
                     <ThemedText style={styles.descriptionText}>
-                        {moodInfo.description}
+                        {realSuggestion ? realSuggestion.main_content : moodInfo.description}
                     </ThemedText>
                 </Animated.View>
 

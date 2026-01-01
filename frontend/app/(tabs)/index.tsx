@@ -47,7 +47,7 @@ const CARD_PADDING = 16; // 卡片内边距
 const CELL_WIDTH = Math.floor((SCREEN_WIDTH - (PADDING_H * 2) - (CARD_PADDING * 2) - (GAP * 6)) / 7);
 
 export default function HomeScreen() {
-  const { hasDailySession } = useApp();
+  const { hasDailySession, moodHistory } = useApp();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const theme = Colors[colorScheme ?? 'light'];
@@ -59,7 +59,7 @@ export default function HomeScreen() {
   // 气泡状态管理
   const [bubbleVisible, setBubbleVisible] = useState(false);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const [selectedMood, setSelectedMood] = useState<string>('');
+  const [selectedMoodType, setSelectedMoodType] = useState<string>('good');
 
   const today = new Date(); // 真实的今天
   const currentMonth = displayedDate.getMonth(); // 0-11
@@ -87,34 +87,36 @@ export default function HomeScreen() {
     calendarDays.push(i);
   }
 
-  // Mock data
-  const moodHistory: Record<number, string> = {
-    1: '😊', 3: '😐', 5: '😔', 10: '😃', 15: '🥳', 20: '😤', 25: '😴', 28: '🤗',
-  };
-
   const handleDayPress = (day: number) => {
-    const isToday = day === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear();
-    const mood = isToday && hasDailySession ? '🧘' : moodHistory[day];
-    if (mood) {
+    const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const record = moodHistory[dateStr];
+
+    if (record) {
       setSelectedDay(day);
-      setSelectedMood(mood);
+      setSelectedMoodType(record.moodType);
       setBubbleVisible(true);
     }
   };
 
   const handleViewDetail = () => {
     setBubbleVisible(false);
-    const moodType = getMoodType(selectedMood);
-    router.push({
-      pathname: '/moment-detail',
-      params: {
-        day: selectedDay,
-        month: currentMonth + 1,
-        year: currentYear,
-        mood: selectedMood,
-        moodType: moodType,
-      }
-    });
+
+    // 获取完整的记录传递给详情页
+    const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
+    const record = moodHistory[dateStr];
+
+    if (record) {
+      router.push({
+        pathname: '/moment-detail',
+        params: {
+          day: selectedDay,
+          month: currentMonth + 1,
+          year: currentYear,
+          moodType: record.moodType,
+          suggestionData: JSON.stringify(record.suggestion)
+        }
+      });
+    }
   };
 
   return (
@@ -168,9 +170,9 @@ export default function HomeScreen() {
             {calendarDays.map((day, index) => {
               if (day === null) return <View key={`empty-${index}`} style={styles.cell} />;
 
-              const isToday = day === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear();
-              const mood = (isToday && hasDailySession) ? '🧘' : moodHistory[day];
-              const hasMood = !!mood;
+              const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+              const record = moodHistory[dateStr];
+              const hasMood = !!record;
 
               return (
                 <TouchableOpacity
@@ -195,7 +197,7 @@ export default function HomeScreen() {
                     <>
                       <Animated.View entering={ZoomIn.springify()} style={styles.moodWrapperCentered}>
                         <Animated.Image
-                          source={MOOD_IMAGES[getMoodType(mood)]}
+                          source={MOOD_IMAGES[record.moodType as 'good' | 'mid' | 'bad']}
                           style={styles.moodImage}
                           resizeMode="contain"
                         />
@@ -257,7 +259,7 @@ export default function HomeScreen() {
               <View style={styles.bubbleImageWrapper}>
                 <Animated.Image
                   entering={FadeIn.delay(200).duration(400)}
-                  source={MOOD_IMAGES[getMoodType(selectedMood)]}
+                  source={MOOD_IMAGES[selectedMoodType as 'good' | 'mid' | 'bad']}
                   style={styles.bubbleImage}
                   resizeMode="contain"
                 />

@@ -77,6 +77,27 @@ export default function VideoResultScreen() {
         router.replace('/(tabs)');
     };
 
+    const calculateOverallMood = (history: ConversationRecord[]): 'good' | 'mid' | 'bad' => {
+        let goodScore = 0;
+        let midScore = 0;
+        let badScore = 0;
+
+        history.forEach(record => {
+            // 统计面部情绪
+            if (record.faceEmotion?.emotion_stats?.overall_emotions) {
+                const stats = record.faceEmotion.emotion_stats.overall_emotions;
+                goodScore += (stats.happy || 0) + (stats.surprise || 0);
+                midScore += (stats.neutral || 0);
+                badScore += (stats.angry || 0) + (stats.disgust || 0) + (stats.fear || 0) + (stats.sad || 0);
+            }
+        });
+
+        // 找出最大值
+        if (goodScore >= midScore && goodScore >= badScore) return 'good';
+        if (badScore > goodScore && badScore > midScore) return 'bad';
+        return 'mid';
+    };
+
     const handleGetSuggestion = async () => {
         if (generating) return;
 
@@ -128,10 +149,16 @@ export default function VideoResultScreen() {
             const response = await suggestionService.generateSuggestion(transcription, emotionTags, token);
 
             if (response.success) {
+                // 计算整体心情
+                const moodType = calculateOverallMood(conversationHistory);
+
                 // 4. 跳转到建议页面
                 router.push({
                     pathname: '/suggestion-result',
-                    params: { data: JSON.stringify(response.data) }
+                    params: {
+                        data: JSON.stringify(response.data),
+                        moodType
+                    }
                 });
             } else {
                 Alert.alert('提示', response.message || '生成建议失败');

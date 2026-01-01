@@ -20,7 +20,7 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export default function SuggestionResultScreen() {
     const router = useRouter();
-    const { completeDailySession } = useApp();
+    const { completeDailySession, saveMoodRecord } = useApp();
     const params = useLocalSearchParams();
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
@@ -35,7 +35,23 @@ export default function SuggestionResultScreen() {
         console.error('Failed to parse suggestion data:', e);
     }
 
-    const handleBackToHome = () => {
+    const moodType = (params.moodType as 'good' | 'mid' | 'bad') || 'good';
+
+    const handleBackToHome = async () => {
+        if (suggestionData) {
+            // 使用本地时间获取 YYYY-MM-DD
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const dateStr = `${year}-${month}-${day}`;
+
+            await saveMoodRecord({
+                date: dateStr,
+                moodType: moodType,
+                suggestion: suggestionData
+            });
+        }
         completeDailySession();
         router.replace('/(tabs)');
     };
