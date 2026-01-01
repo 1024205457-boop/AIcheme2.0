@@ -148,3 +148,59 @@ async def transcribe_video(
             except Exception as e:
                 logger.warning(f"删除音频文件失败: {str(e)}")
         """
+
+
+@router.post("/emotion", response_model=TranscriptionResponse)
+async def analyze_video_emotion(
+    video: UploadFile = File(..., description="视频文件"),
+    current_user: User = Depends(get_current_user)
+):
+    """视频情绪分析API（需要认证）"""
+    video_path = None
+
+    try:
+        config = get_config()
+
+        logger.info(f"用户 {current_user.phone} 上传视频文件用于情绪分析: {video.filename}")
+
+        file_ext = Path(video.filename).suffix.lower().lstrip('.')
+        if file_ext not in config.upload.allowed_video_formats:
+            raise HTTPException(
+                status_code=400,
+                detail=f"不支持的视频格式。支持的格式: {', '.join(config.upload.allowed_video_formats)}",
+            )
+
+        unique_filename = f"{uuid.uuid4()}{Path(video.filename).suffix}"
+        video_path = os.path.join(config.upload.temp_dir, unique_filename)
+        with open(video_path, "wb") as f:
+            content = await video.read()
+            if len(content) > config.upload.max_file_size:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"文件大小超过限制（最大{config.upload.max_file_size}字节）",
+                )
+            f.write(content)
+
+        logger.info(f"情绪分析视频文件已保存: {video_path}")
+
+        video_service = VideoService()
+        emotion_stats = video_service.analyze_video_emotion(video_path)
+
+        return TranscriptionResponse(
+            success=True,
+            data={"emotion_stats": emotion_stats},
+            message="处理成功",
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"情绪分析失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"情绪分析失败: {str(e)}")
+    finally:
+        if video_path and os.path.exists(video_path):
+            try:
+                os.remove(video_path)
+                logger.info(f"已删除情绪分析临时视频文件: {video_path}")
+            except Exception as e:
+                logger.warning(f"删除情绪分析视频文件失败: {str(e)}")
