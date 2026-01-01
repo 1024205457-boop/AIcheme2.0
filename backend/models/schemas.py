@@ -89,3 +89,25 @@ class AuthResponse(BaseModel):
     success: bool = Field(description="是否成功")
     message: str = Field(description="消息")
     data: Optional[dict] = Field(default=None, description="返回数据")
+
+
+# ==================== 引导问题相关模型 ====================
+
+class InitialQuestionRequest(BaseModel):
+    """初始引导问题请求模型"""
+    weather: Optional[str] = Field(default=None, description="天气信息")
+
+
+class FollowUpQuestionRequest(BaseModel):
+    """后续引导问题请求模型"""
+    previous_question: str = Field(description="上一个问题")
+    user_response: str = Field(description="用户的视频转录回答")
+    question_layer: int = Field(description="当前问题层级 (1/2/3)")
+    conversation_history: Optional[list] = Field(default=None, description="对话历史")
+
+
+class QuestionResponse(BaseModel):
+    """引导问题响应模型"""
+    success: bool = Field(description="是否成功")
+    message: str = Field(description="消息")
+    data: Optional[dict] = Field(default=None, description="返回数据")

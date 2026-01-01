@@ -2,9 +2,11 @@
 from .video_service import VideoService
 from .speech_to_text import SpeechToTextService
 from .openai_service import OpenAIService
+from .guide_question_service import GuideQuestionService
 
 __all__ = [
     "VideoService",
     "SpeechToTextService",
     "OpenAIService",
+    "GuideQuestionService",
 ]

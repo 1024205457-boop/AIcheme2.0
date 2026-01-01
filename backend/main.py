@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 import uvicorn
 
 from config import get_config
-from routers import health_router, video_router, auth_router
+from routers import health_router, video_router, auth_router, guide_router
 from models.database import init_database
 
 # 配置日志
@@ -27,6 +27,7 @@ app = FastAPI(
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(video_router)
+app.include_router(guide_router)
 
 
 @app.on_event("startup")
