@@ -23,6 +23,7 @@ export default function VideoSessionScreen() {
     const overlayOpacity = useRef(new Animated.Value(0)).current;
     const modalOpacity = useRef(new Animated.Value(0)).current;
     const modalScale = useRef(new Animated.Value(0.9)).current;
+    const bounceAnim = useRef(new Animated.Value(0)).current;
 
     const { completeDailySession } = useApp();
     const router = useRouter();
@@ -32,6 +33,27 @@ export default function VideoSessionScreen() {
         if (!permission?.granted) {
             requestPermission();
         }
+    }, []);
+
+    // 跳动动画
+    useEffect(() => {
+        const bounceAnimation = Animated.loop(
+            Animated.sequence([
+                Animated.timing(bounceAnim, {
+                    toValue: -10,
+                    duration: 600,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(bounceAnim, {
+                    toValue: 0,
+                    duration: 600,
+                    useNativeDriver: true,
+                }),
+            ])
+        );
+        bounceAnimation.start();
+
+        return () => bounceAnimation.stop();
     }, []);
 
     const handlePressIn = () => {
@@ -167,7 +189,7 @@ export default function VideoSessionScreen() {
                     <View style={styles.toastContainer}>
                         <View style={styles.toast}>
                             <ThemedText style={styles.toastText}>
-                                AI: {QUESTIONS[currentQuestionIndex]}
+                                {QUESTIONS[currentQuestionIndex]}
                             </ThemedText>
                             <ThemedText style={styles.progressText}>
                                 {currentQuestionIndex + 1}/{QUESTIONS.length}
@@ -195,9 +217,21 @@ export default function VideoSessionScreen() {
                                         style={styles.gradientBall}
                                     />
                                 </Animated.View>
-                                {!isPressing && <ThemedText style={styles.hintText}>长按回答</ThemedText>}
+                                {!isPressing && <ThemedText style={styles.hintText}>长按结束回答</ThemedText>}
                             </View>
                         </TouchableWithoutFeedback>
+
+                        {/* Listening Text */}
+                        <Animated.View
+                            style={[
+                                styles.listeningContainer,
+                                {
+                                    transform: [{ translateY: bounceAnim }],
+                                },
+                            ]}
+                        >
+                            <ThemedText style={styles.listeningText}>Listening...</ThemedText>
+                        </Animated.View>
                     </View>
                 </View>
             </CameraView>
@@ -272,6 +306,8 @@ export default function VideoSessionScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        borderWidth: 0,
+        borderColor: '#fff',
     },
     camera: {
         flex: 1,
@@ -425,5 +461,18 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '600',
         zIndex: 1,
+    },
+    listeningContainer: {
+        marginTop: 60,
+        alignItems: 'center',
+    },
+    listeningText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: '600',
+        textAlign: 'center',
+        textShadowColor: 'rgba(0,0,0,0.5)',
+        textShadowOffset: { width: 1, height: 1 },
+        textShadowRadius: 3,
     }
 });
