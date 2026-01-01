@@ -1,29 +1,121 @@
-import React, { createContext, ReactNode, useContext, useState } from 'react';
+import { authService, User } from '@/services/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 
 type AppContextType = {
     isLoggedIn: boolean;
     hasOnboarded: boolean;
     hasDailySession: boolean;
-    login: () => void;
-    logout: () => void;
+    user: User | null;
+    token: string | null;
+    isLoading: boolean;
+    login: (token: string, user: User) => Promise<void>;
+    logout: () => Promise<void>;
     completeOnboarding: () => void;
     completeDailySession: () => void;
     resetDailySession: () => void;
+    loadUserProfile: () => Promise<void>;
 };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+const TOKEN_KEY = '@alcheme:token';
+const USER_KEY = '@alcheme:user';
 
 export const AppProvider = ({ children }: { children: ReactNode }) => {
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     const [hasOnboarded, setHasOnboarded] = useState(false);
     const [hasDailySession, setHasDailySession] = useState(false);
+    const [user, setUser] = useState<User | null>(null);
+    const [token, setToken] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const login = () => setIsLoggedIn(true);
-    const logout = () => {
+    // 应用启动时恢复登录状态
+    useEffect(() => {
+        restoreSession();
+    }, []);
+
+    const restoreSession = async () => {
+        try {
+            const savedToken = await AsyncStorage.getItem(TOKEN_KEY);
+            const savedUser = await AsyncStorage.getItem(USER_KEY);
+
+            if (savedToken && savedUser) {
+                setToken(savedToken);
+                setUser(JSON.parse(savedUser));
+                setIsLoggedIn(true);
+
+                // 尝试刷新用户信息
+                try {
+                    const response = await authService.getProfile(savedToken);
+                    if (response.success) {
+                        setUser(response.data);
+                        await AsyncStorage.setItem(USER_KEY, JSON.stringify(response.data));
+                    }
+                } catch (error) {
+                    // 如果 token 失效，清除登录状态
+                    console.log('Token expired, clearing session');
+                    await clearSession();
+                }
+            }
+        } catch (error) {
+            console.error('Failed to restore session:', error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const login = async (newToken: string, newUser: User) => {
+        try {
+            setToken(newToken);
+            setUser(newUser);
+            setIsLoggedIn(true);
+
+            // 持久化存储
+            await AsyncStorage.setItem(TOKEN_KEY, newToken);
+            await AsyncStorage.setItem(USER_KEY, JSON.stringify(newUser));
+        } catch (error) {
+            console.error('Failed to save session:', error);
+            throw error;
+        }
+    };
+
+    const clearSession = async () => {
         setIsLoggedIn(false);
         setHasOnboarded(false);
         setHasDailySession(false);
+        setUser(null);
+        setToken(null);
+
+        await AsyncStorage.removeItem(TOKEN_KEY);
+        await AsyncStorage.removeItem(USER_KEY);
     };
+
+    const logout = async () => {
+        await clearSession();
+    };
+
+    const loadUserProfile = async () => {
+        if (!token) {
+            throw new Error('No token available');
+        }
+
+        try {
+            const response = await authService.getProfile(token);
+            if (response.success) {
+                setUser(response.data);
+                await AsyncStorage.setItem(USER_KEY, JSON.stringify(response.data));
+            }
+        } catch (error) {
+            console.error('Failed to load user profile:', error);
+            // 如果是认证错误，清除会话
+            if (error instanceof Error && error.message.includes('认证')) {
+                await clearSession();
+            }
+            throw error;
+        }
+    };
+
     const completeOnboarding = () => setHasOnboarded(true);
     const completeDailySession = () => setHasDailySession(true);
     const resetDailySession = () => setHasDailySession(false);
@@ -34,11 +126,15 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
                 isLoggedIn,
                 hasOnboarded,
                 hasDailySession,
+                user,
+                token,
+                isLoading,
                 login,
                 logout,
                 completeOnboarding,
                 completeDailySession,
                 resetDailySession,
+                loadUserProfile,
             }}
         >
             {children}

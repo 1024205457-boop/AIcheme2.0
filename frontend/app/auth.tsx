@@ -25,13 +25,92 @@ export default function AuthScreen() {
     const isDark = colorScheme === 'dark';
     const theme = Colors[colorScheme ?? 'light'];
 
+    // 表单状态
+    const [phone, setPhone] = useState('');
+    const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+
     // 定义符合现代审美的柔和背景色
     const inputBgColor = isDark ? '#2C2C2E' : '#F7F8FA';
     const placeholderColor = isDark ? '#8E8E93' : '#A0A0A0';
 
-    const handleAuth = () => {
-        login();
-        router.replace('/onboarding');
+    // 验证手机号格式
+    const validatePhone = (phone: string): boolean => {
+        return /^1[3-9]\d{9}$/.test(phone);
+    };
+
+    // 验证密码长度
+    const validatePassword = (password: string): boolean => {
+        return password.length >= 6;
+    };
+
+    const handleAuth = async () => {
+        // 清除之前的错误
+        setError('');
+
+        // 表单验证
+        if (!phone || !password) {
+            setError('请填写手机号和密码');
+            return;
+        }
+
+        if (!validatePhone(phone)) {
+            setError('手机号格式不正确，必须是11位数字');
+            return;
+        }
+
+        if (!validatePassword(password)) {
+            setError('密码长度至少6位');
+            return;
+        }
+
+        if (!isLogin) {
+            if (!confirmPassword) {
+                setError('请输入确认密码');
+                return;
+            }
+            if (password !== confirmPassword) {
+                setError('两次输入的密码不一致');
+                return;
+            }
+        }
+
+        setLoading(true);
+
+        try {
+            const authService = require('@/services/auth').authService;
+
+            if (isLogin) {
+                // 登录
+                const response = await authService.login(phone, password);
+                if (response.success) {
+                    await login(response.data.access_token, response.data.user);
+                    router.replace('/onboarding');
+                }
+            } else {
+                // 注册
+                const response = await authService.register(phone, password);
+                if (response.success) {
+                    // 注册成功后自动登录
+                    const loginResponse = await authService.login(phone, password);
+                    if (loginResponse.success) {
+                        await login(loginResponse.data.access_token, loginResponse.data.user);
+                        router.replace('/onboarding');
+                    }
+                }
+            }
+        } catch (err) {
+            console.error('Auth error:', err);
+            if (err instanceof Error) {
+                setError(err.message);
+            } else {
+                setError('操作失败，请重试');
+            }
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -67,6 +146,10 @@ export default function AuthScreen() {
                             keyboardType="phone-pad"
                             style={[styles.input, { color: theme.text }]}
                             selectionColor={theme.tint}
+                            value={phone}
+                            onChangeText={setPhone}
+                            maxLength={11}
+                            editable={!loading}
                         />
                     </View>
 
@@ -79,6 +162,9 @@ export default function AuthScreen() {
                             secureTextEntry
                             style={[styles.input, { color: theme.text }]}
                             selectionColor={theme.tint}
+                            value={password}
+                            onChangeText={setPassword}
+                            editable={!loading}
                         />
                     </View>
 
@@ -93,25 +179,38 @@ export default function AuthScreen() {
                                     secureTextEntry
                                     style={[styles.input, { color: theme.text }]}
                                     selectionColor={theme.tint}
+                                    value={confirmPassword}
+                                    onChangeText={setConfirmPassword}
+                                    editable={!loading}
                                 />
                             </View>
                         </Animated.View>
                     )}
+
+                    {/* 错误提示 */}
+                    {error ? (
+                        <Animated.View entering={FadeInDown}>
+                            <ThemedText style={styles.errorText}>{error}</ThemedText>
+                        </Animated.View>
+                    ) : null}
 
                     {/* 主操作按钮 */}
                     <TouchableOpacity
                         onPress={handleAuth}
                         activeOpacity={0.8}
                         style={styles.buttonContainer}
+                        disabled={loading}
                     >
                         <LinearGradient
-                            colors={['#000000', '#c89116']}
+                            colors={loading ? ['#999999', '#666666'] : ['#000000', '#c89116']}
                             start={{ x: 0, y: 0.5 }}
                             end={{ x: 1, y: 0.5 }}
                             locations={[0, 0.75]}
                             style={styles.gradientButton}
                         >
-                            <ThemedText style={styles.buttonText}>{isLogin ? '登录' : '立即注册'}</ThemedText>
+                            <ThemedText style={styles.buttonText}>
+                                {loading ? '处理中...' : isLogin ? '登录' : '立即注册'}
+                            </ThemedText>
                         </LinearGradient>
                     </TouchableOpacity>
 
@@ -223,5 +322,12 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         opacity: 1,
+    },
+    errorText: {
+        color: '#ff4444',
+        fontSize: 14,
+        textAlign: 'center',
+        marginTop: 8,
+        marginBottom: 8,
     },
 });
