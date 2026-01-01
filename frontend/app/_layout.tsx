@@ -1,24 +1,67 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import 'react-native-reanimated';
 
+import { AppProvider, useApp } from '@/context/AppContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
-
-export default function RootLayout() {
+function RootLayoutNav() {
   const colorScheme = useColorScheme();
+  const { isLoggedIn, hasOnboarded, hasDailySession } = useApp();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    // 延迟一点执行，确保导航准备就绪
+    const timer = setTimeout(() => {
+      const inAuthGroup = segments[0] === 'auth';
+      const inOnboarding = segments[0] === 'onboarding';
+      const inVideoSession = segments[0] === 'video-session';
+
+      if (!isLoggedIn) {
+        if (!inAuthGroup) {
+          router.replace('/auth');
+        }
+      } else if (!hasOnboarded) {
+        if (!inOnboarding) {
+          router.replace('/onboarding');
+        }
+      } else if (!hasDailySession) {
+        if (!inVideoSession) {
+          router.replace('/video-session');
+        }
+      } else {
+        // Logged in, onboarded, and daily session done.
+        // If we are in auth, onboarding, or video-session (after completion), go to tabs
+        if (inAuthGroup || inOnboarding || inVideoSession) {
+          router.replace('/(tabs)');
+        }
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [isLoggedIn, hasOnboarded, hasDailySession, segments]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="auth" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        <Stack.Screen name="video-session" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AppProvider>
+      <RootLayoutNav />
+    </AppProvider>
   );
 }

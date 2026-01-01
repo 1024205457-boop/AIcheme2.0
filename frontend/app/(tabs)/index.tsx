@@ -1,98 +1,142 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { Colors } from '@/constants/theme';
+import { useApp } from '@/context/AppContext';
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
+
+const DAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const { hasDailySession } = useApp();
+  const colorScheme = useColorScheme();
+  const theme = Colors[colorScheme ?? 'light'];
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
+  const today = new Date();
+  const currentMonth = today.getMonth();
+  const currentYear = today.getFullYear();
+  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+
+  const calendarDays = [];
+  // Add empty slots for days before the first day of the month
+  for (let i = 0; i < firstDay; i++) {
+    calendarDays.push(null);
+  }
+  // Add days of the month
+  for (let i = 1; i <= daysInMonth; i++) {
+    calendarDays.push(i);
+  }
+
+  // Mock data for past moods
+  const moodHistory: Record<number, string> = {
+    1: '😊',
+    3: '😐',
+    5: '😔',
+    10: '😃',
+    15: '🥳',
+    20: '😤',
+  };
+
+  const handleDayPress = (day: number) => {
+    const isToday = day === today.getDate();
+    const mood = isToday && hasDailySession ? '🧘' : moodHistory[day];
+
+    if (mood) {
+      Alert.alert('心情详情', `这一天的心情: ${mood}\n\n记录了很多想法...`);
+    } else {
+      Alert.alert('无记录', '这一天没有记录心情。');
+    }
+  };
+
+  return (
+    <ThemedView style={styles.container}>
+      <ThemedView style={styles.header}>
+        <ThemedText type="title">{currentYear}年 {currentMonth + 1}月</ThemedText>
+        <ThemedText style={styles.subtitle}>记录你的每一个情绪瞬间</ThemedText>
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+
+      <ScrollView contentContainerStyle={styles.calendarContainer}>
+        <View style={styles.weekDays}>
+          {DAYS.map((day, index) => (
+            <ThemedText key={index} style={styles.weekDayText}>{day}</ThemedText>
+          ))}
+        </View>
+
+        <View style={styles.daysGrid}>
+          {calendarDays.map((day, index) => {
+            if (day === null) {
+              return <View key={`empty-${index}`} style={styles.dayCell} />;
+            }
+
+            const isToday = day === today.getDate();
+            const mood = (isToday && hasDailySession) ? '🧘' : moodHistory[day];
+
+            return (
+              <TouchableOpacity
+                key={day}
+                style={[
+                  styles.dayCell,
+                  isToday && { borderColor: theme.tint, borderWidth: 1 }
+                ]}
+                onPress={() => handleDayPress(day)}
+              >
+                <ThemedText style={[styles.dayText, isToday && { color: theme.tint, fontWeight: 'bold' }]}>
+                  {day}
+                </ThemedText>
+                {mood && <ThemedText style={styles.moodEmoji}>{mood}</ThemedText>}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    paddingTop: 60,
+    paddingHorizontal: 20,
+  },
+  header: {
+    marginBottom: 30,
+  },
+  subtitle: {
+    opacity: 0.6,
+    marginTop: 5,
+  },
+  calendarContainer: {
+    paddingBottom: 20,
+  },
+  weekDays: {
     flexDirection: 'row',
+    marginBottom: 10,
+    justifyContent: 'space-around',
+  },
+  weekDayText: {
+    width: 40,
+    textAlign: 'center',
+    opacity: 0.5,
+  },
+  daysGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    // justifyContent: 'space-between',
+  },
+  dayCell: {
+    width: '14.28%', // 100% / 7
+    aspectRatio: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    borderRadius: 8,
+    marginBottom: 5,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  dayText: {
+    fontSize: 16,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  moodEmoji: {
+    fontSize: 18,
+    marginTop: 2,
   },
 });
