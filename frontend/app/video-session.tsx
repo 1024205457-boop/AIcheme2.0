@@ -6,18 +6,13 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { ActivityIndicator, Animated, Modal, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 
 interface ConversationRecord {
     question: string;
     answer: string;
     layer: number;
-    voiceEmotion: {
-        angry: number;
-        sad: number;
-        neutral: number;
-        happy: number;
-    };
+    voiceEmotion: string;
     faceEmotion: {
         angry: number;
         disgust: number;
@@ -38,7 +33,6 @@ export default function VideoSessionScreen() {
     const [isRecording, setIsRecording] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
     const [conversationHistory, setConversationHistory] = useState<ConversationRecord[]>([]);
-    const [showResultModal, setShowResultModal] = useState(false);
     const [showSkipModal, setShowSkipModal] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -230,15 +224,20 @@ export default function VideoSessionScreen() {
                 faceEmotion: emotionResult.data.emotion_stats,
             };
 
-            setConversationHistory(prev => [...prev, record]);
+            const updatedHistory = [...conversationHistory, record];
+            setConversationHistory(updatedHistory);
 
             // 如果还没有完成3个问题，获取下一个问题
             if (currentLayer < 3) {
-                await getNextQuestion(transcribeResult.data.transcription);
+                await getNextQuestion(transcribeResult.data.transcription, updatedHistory);
             } else {
+                console.log('Conversation finished (loop), navigating to result. History:', updatedHistory);
                 // 完成所有问题，显示结果
                 setIsProcessing(false);
-                setShowResultModal(true);
+                router.replace({
+                    pathname: '/video-result',
+                    params: { history: JSON.stringify(updatedHistory) }
+                });
             }
         } catch (err) {
             console.error('处理视频失败:', err);
@@ -252,7 +251,7 @@ export default function VideoSessionScreen() {
         }
     };
 
-    const getNextQuestion = async (userResponse: string) => {
+    const getNextQuestion = async (userResponse: string, currentHistory: ConversationRecord[]) => {
         try {
             if (!token) return;
 
@@ -266,16 +265,28 @@ export default function VideoSessionScreen() {
             if (response.success && response.data) {
                 if (response.data.finished || !response.data.question) {
                     // 对话结束
+                    console.log('Conversation finished (api), navigating to result. History:', currentHistory);
                     setIsProcessing(false);
-                    setShowResultModal(true);
+                    router.replace({
+                        pathname: '/video-result',
+                        params: { history: JSON.stringify(currentHistory) }
+                    });
                 } else {
                     // 设置下一个问题
                     setCurrentQuestion(response.data.question);
-                    setCurrentLayer(response.data.layer || currentLayer + 1);
+                    // 确保层级递增，防止死循环
+                    const nextLayer = response.data.layer && response.data.layer > currentLayer
+                        ? response.data.layer
+                        : currentLayer + 1;
+                    setCurrentLayer(nextLayer);
                     setIsProcessing(false);
                     // 自动开始录制下一个问题
                     startRecording();
                 }
+            } else {
+                console.error('获取问题失败: 响应异常', response);
+                setError('获取问题异常');
+                setIsProcessing(false);
             }
         } catch (err) {
             console.error('获取下一个问题失败:', err);
@@ -349,12 +360,6 @@ export default function VideoSessionScreen() {
             setShowSkipModal(false);
             if (callback) callback();
         });
-    };
-
-    const closeResultModal = () => {
-        setShowResultModal(false);
-        completeDailySession();
-        router.replace('/(tabs)');
     };
 
     const getDominantEmotion = (emotions: any) => {
@@ -555,75 +560,6 @@ export default function VideoSessionScreen() {
                 </View>
             </Modal>
 
-            {/* Result Modal */}
-            <Modal
-                transparent
-                visible={showResultModal}
-                animationType="fade"
-                onRequestClose={closeResultModal}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.resultModalContent}>
-                        <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
-                        <ScrollView style={styles.resultScrollView}>
-                            <View style={styles.resultInner}>
-                                <ThemedText style={styles.resultTitle}>会话总结</ThemedText>
-
-                                {conversationHistory.map((record, index) => (
-                                    <View key={index} style={styles.conversationBlock}>
-                                        <ThemedText style={styles.conversationLayer}>第 {record.layer} 层问题</ThemedText>
-                                        <View style={styles.conversationItem}>
-                                            <ThemedText style={styles.conversationLabel}>问题：</ThemedText>
-                                            <ThemedText style={styles.conversationText}>{record.question}</ThemedText>
-                                        </View>
-                                        <View style={styles.conversationItem}>
-                                            <ThemedText style={styles.conversationLabel}>回答：</ThemedText>
-                                            <ThemedText style={styles.conversationText}>{record.answer}</ThemedText>
-                                        </View>
-
-                                        <View style={styles.emotionSection}>
-                                            <ThemedText style={styles.emotionSectionTitle}>语音情绪分析</ThemedText>
-                                            <View style={styles.emotionGrid}>
-                                                {Object.entries(record.voiceEmotion).map(([emotion, value]) => (
-                                                    <View key={emotion} style={styles.emotionItem}>
-                                                        <ThemedText style={styles.emotionName}>{getEmotionLabel(emotion)}</ThemedText>
-                                                        <ThemedText style={styles.emotionValue}>{(value * 100).toFixed(1)}%</ThemedText>
-                                                    </View>
-                                                ))}
-                                            </View>
-                                        </View>
-
-                                        <View style={styles.emotionSection}>
-                                            <ThemedText style={styles.emotionSectionTitle}>面部情绪统计</ThemedText>
-                                            <View style={styles.emotionGrid}>
-                                                {Object.entries(record.faceEmotion).map(([emotion, count]) => (
-                                                    <View key={emotion} style={styles.emotionItem}>
-                                                        <ThemedText style={styles.emotionName}>{getEmotionLabel(emotion)}</ThemedText>
-                                                        <ThemedText style={styles.emotionValue}>{count} 次</ThemedText>
-                                                    </View>
-                                                ))}
-                                            </View>
-                                        </View>
-                                    </View>
-                                ))}
-
-                                <TouchableOpacity
-                                    style={styles.closeResultButton}
-                                    onPress={closeResultModal}
-                                >
-                                    <LinearGradient
-                                        colors={['#4A90E2', '#357ABD']}
-                                        style={StyleSheet.absoluteFill}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 0 }}
-                                    />
-                                    <Text style={styles.closeResultButtonText}>完成</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </ScrollView>
-                    </View>
-                </View>
-            </Modal>
         </View>
     );
 }
@@ -808,104 +744,5 @@ const styles = StyleSheet.create({
         textShadowColor: 'rgba(0,0,0,0.5)',
         textShadowOffset: { width: 1, height: 1 },
         textShadowRadius: 3,
-    },
-    resultModalContent: {
-        width: '90%',
-        maxHeight: '80%',
-        borderRadius: 24,
-        overflow: 'hidden',
-        backgroundColor: 'rgba(255,255,255,0.95)',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
-        elevation: 15,
-    },
-    resultScrollView: {
-        flex: 1,
-    },
-    resultInner: {
-        padding: 24,
-    },
-    resultTitle: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        marginBottom: 20,
-        color: '#333',
-        textAlign: 'center',
-    },
-    conversationBlock: {
-        marginBottom: 24,
-        padding: 16,
-        backgroundColor: 'rgba(240,240,240,0.5)',
-        borderRadius: 16,
-    },
-    conversationLayer: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#4A90E2',
-        marginBottom: 12,
-    },
-    conversationItem: {
-        marginBottom: 12,
-    },
-    conversationLabel: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#555',
-        marginBottom: 4,
-    },
-    conversationText: {
-        fontSize: 14,
-        color: '#333',
-        lineHeight: 20,
-    },
-    emotionSection: {
-        marginTop: 12,
-        paddingTop: 12,
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(0,0,0,0.1)',
-    },
-    emotionSectionTitle: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#555',
-        marginBottom: 8,
-    },
-    emotionGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-    },
-    emotionItem: {
-        backgroundColor: '#fff',
-        padding: 8,
-        borderRadius: 8,
-        minWidth: 80,
-        alignItems: 'center',
-    },
-    emotionName: {
-        fontSize: 12,
-        color: '#666',
-        marginBottom: 2,
-    },
-    emotionValue: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#4A90E2',
-    },
-    closeResultButton: {
-        marginTop: 20,
-        paddingVertical: 14,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
-    },
-    closeResultButtonText: {
-        color: '#fff',
-        fontSize: 18,
-        fontWeight: 'bold',
-        zIndex: 1,
     },
 });

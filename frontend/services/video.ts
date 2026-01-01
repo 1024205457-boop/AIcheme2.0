@@ -17,12 +17,7 @@ export interface FollowUpQuestionResponse {
 // 视频转录响应
 export interface TranscriptionResponse {
     transcription: string;
-    emotion: {
-        angry: number;
-        sad: number;
-        neutral: number;
-        happy: number;
-    };
+    emotion: string;
 }
 
 // 视频情绪分析响应
