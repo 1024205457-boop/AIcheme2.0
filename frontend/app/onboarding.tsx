@@ -72,7 +72,7 @@ export default function OnboardingScreen() {
             setCurrentStepIndex(currentStepIndex + 1);
         } else {
             completeOnboarding();
-            router.replace('/video-session');
+            router.replace('/guide');
         }
     };
 

@@ -19,6 +19,7 @@ function RootLayoutNav() {
       const inAuthGroup = segments[0] === 'auth';
       const inOnboarding = segments[0] === 'onboarding';
       const inVideoSession = segments[0] === 'video-session';
+      const inGuide = segments[0] === 'guide';
 
       if (!isLoggedIn) {
         if (!inAuthGroup) {
@@ -29,13 +30,13 @@ function RootLayoutNav() {
           router.replace('/onboarding');
         }
       } else if (!hasDailySession) {
-        if (!inVideoSession) {
-          router.replace('/video-session');
+        if (!inVideoSession && !inGuide) {
+          router.replace('/guide');
         }
       } else {
         // Logged in, onboarded, and daily session done.
         // If we are in auth, onboarding, or video-session (after completion), go to tabs
-        if (inAuthGroup || inOnboarding || inVideoSession) {
+        if (inAuthGroup || inOnboarding || inVideoSession || inGuide) {
           router.replace('/(tabs)');
         }
       }
@@ -50,6 +51,7 @@ function RootLayoutNav() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        <Stack.Screen name="guide" options={{ headerShown: false }} />
         <Stack.Screen name="video-session" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
