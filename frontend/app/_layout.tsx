@@ -20,6 +20,7 @@ function RootLayoutNav() {
       const inOnboarding = segments[0] === 'onboarding';
       const inVideoSession = segments[0] === 'video-session';
       const inVideoResult = segments[0] === 'video-result';
+      const inSuggestionResult = segments[0] === 'suggestion-result';
       const inGuide = segments[0] === 'guide';
 
       if (!isLoggedIn) {
@@ -31,7 +32,7 @@ function RootLayoutNav() {
           router.replace('/onboarding');
         }
       } else if (!hasDailySession) {
-        if (!inVideoSession && !inGuide && !inVideoResult) {
+        if (!inVideoSession && !inGuide && !inVideoResult && !inSuggestionResult) {
           router.replace('/guide');
         }
       } else {
@@ -56,6 +57,7 @@ function RootLayoutNav() {
         <Stack.Screen name="guide" options={{ headerShown: false }} />
         <Stack.Screen name="video-session" options={{ headerShown: false }} />
         <Stack.Screen name="video-result" options={{ headerShown: false }} />
+        <Stack.Screen name="suggestion-result" options={{ headerShown: false }} />
         <Stack.Screen name="moment-detail" options={{ headerShown: false, presentation: 'card' }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>

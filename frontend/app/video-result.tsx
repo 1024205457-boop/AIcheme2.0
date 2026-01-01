@@ -2,11 +2,12 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
+import { suggestionService } from '@/services/suggestion';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
-import { Dimensions, ScrollView, StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Alert, Dimensions, ScrollView, StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, Layout } from 'react-native-reanimated';
 
 interface ConversationRecord {
@@ -55,11 +56,12 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export default function VideoResultScreen() {
     const router = useRouter();
-    const { completeDailySession } = useApp();
+    const { completeDailySession, token } = useApp();
     const params = useLocalSearchParams();
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
     const theme = Colors[colorScheme ?? 'light'];
+    const [generating, setGenerating] = useState(false);
 
     let conversationHistory: ConversationRecord[] = [];
     try {
@@ -73,6 +75,74 @@ export default function VideoResultScreen() {
     const handleComplete = () => {
         completeDailySession();
         router.replace('/(tabs)');
+    };
+
+    const handleGetSuggestion = async () => {
+        if (generating) return;
+
+        try {
+            setGenerating(true);
+
+            // 1. 拼接 transcription
+            const transcription = conversationHistory
+                .map(r => `问题：${r.question}\n回答:${r.answer}`)
+                .join('\n');
+
+            // 2. 收集 emotion_tags
+            const emotionSet = new Set<string>();
+            conversationHistory.forEach(r => {
+                // 添加语音情绪
+                if (r.voiceEmotion && EMOTION_MAP[r.voiceEmotion]) {
+                    emotionSet.add(EMOTION_MAP[r.voiceEmotion]);
+                }
+
+                // 添加面部情绪（取占比最高的一个）
+                if (r.faceEmotion?.emotion_stats?.overall_emotions) {
+                    const emotions = r.faceEmotion.emotion_stats.overall_emotions;
+                    let maxEmotion = '';
+                    let maxCount = -1;
+
+                    Object.entries(emotions).forEach(([emo, count]) => {
+                        if ((count as number) > maxCount) {
+                            maxCount = count as number;
+                            maxEmotion = emo;
+                        }
+                    });
+
+                    if (maxEmotion && EMOTION_MAP[maxEmotion]) {
+                        emotionSet.add(EMOTION_MAP[maxEmotion]);
+                    }
+                }
+            });
+
+            const emotionTags = Array.from(emotionSet);
+
+            console.log('Requesting suggestion with:', { transcription: transcription.substring(0, 50) + '...', emotionTags });
+
+            if (!token) {
+                Alert.alert('错误', '用户未登录');
+                return;
+            }
+
+            // 3. 调用接口
+            const response = await suggestionService.generateSuggestion(transcription, emotionTags, token);
+
+            if (response.success) {
+                // 4. 跳转到建议页面
+                router.push({
+                    pathname: '/suggestion-result',
+                    params: { data: JSON.stringify(response.data) }
+                });
+            } else {
+                Alert.alert('提示', response.message || '生成建议失败');
+            }
+
+        } catch (error) {
+            console.error('Generate suggestion error:', error);
+            Alert.alert('错误', error instanceof Error ? error.message : '生成建议时发生错误');
+        } finally {
+            setGenerating(false);
+        }
     };
 
     const getPercentage = (count: number, total: number) => {
@@ -192,6 +262,28 @@ export default function VideoResultScreen() {
             </ScrollView>
 
             <View style={[styles.footer, { backgroundColor: isDark ? '#151718' : '#ffffff', borderTopColor: isDark ? '#2C2C2E' : '#f0f0f0' }]}>
+                <TouchableOpacity
+                    style={[styles.suggestionButton, { marginBottom: 12 }]}
+                    onPress={handleGetSuggestion}
+                    activeOpacity={0.8}
+                    disabled={generating}
+                >
+                    <LinearGradient
+                        colors={['#4A90E2', '#357ABD']}
+                        style={StyleSheet.absoluteFill}
+                        start={{ x: 0, y: 0.5 }}
+                        end={{ x: 1, y: 0.5 }}
+                    />
+                    {generating ? (
+                        <ActivityIndicator color="#fff" />
+                    ) : (
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Ionicons name="sparkles" size={20} color="#fff" style={{ marginRight: 8 }} />
+                            <ThemedText style={styles.completeButtonText}>获取建议</ThemedText>
+                        </View>
+                    )}
+                </TouchableOpacity>
+
                 <TouchableOpacity
                     style={styles.completeButton}
                     onPress={handleComplete}
@@ -397,6 +489,18 @@ const styles = StyleSheet.create({
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.15,
+        shadowRadius: 10,
+        elevation: 5,
+    },
+    suggestionButton: {
+        height: 56,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        shadowColor: '#4A90E2',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
         shadowRadius: 10,
         elevation: 5,
     },
