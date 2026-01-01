@@ -21,33 +21,33 @@ const { width } = Dimensions.get('window');
 
 const TIMELINE_DATA = [
     {
-        time: '30 天后',
-        title: '全新的自己',
-        desc: '和世界温柔相处，开启崭新的生活',
+        time: '21 天后',
+        title: '整合应用​',
+        desc: '​将习得的方法融入日常生活，灵活地与各种情绪共处。',
         icon: 'happy', // 使用笑脸代表全新的自己
         color: '#F7BB38',
         align: 'right'
     },
     {
         time: '14 天后',
-        title: '突破内心牢笼',
-        desc: '不再被情绪支配，找到坚持自己的力量',
+        title: '能力构建​',
+        desc: '练习更具体的情绪调节策略，构建自主管理情绪的能力。',
         icon: 'lock-open', // 使用打开的锁代表突破
         color: '#F7BB38',
         align: 'left'
     },
     {
         time: '第 7 天',
-        title: '完成自我觉察',
-        desc: '学会倾听内心，真正爱自己',
+        title: '模式觉察',
+        desc: '回顾情绪波动，识别自己的情绪触发场景与惯性反应模式。',
         icon: 'heart', // 使用心形代表爱自己
         color: '#F7BB38',
         align: 'right'
     },
     {
         time: '第 1 天',
-        title: '开启心灵之旅',
-        desc: '今日初见，陪你直面烦恼，梳理心事',
+        title: '初步认知​',
+        desc: '学习觉察并为当下的情绪命名。',
         icon: 'location', // 起点
         color: '#F7BB38',
         align: 'left'
@@ -173,7 +173,7 @@ export default function GuideScreen() {
                 showsVerticalScrollIndicator={false}
             >
                 <Animated.View entering={FadeInDown.delay(200).duration(800).springify()} style={styles.header}>
-                    <ThemedText type="title" style={styles.titleLine1}>30天后，我们一起</ThemedText>
+                    <ThemedText type="title" style={styles.titleLine1}>21天后，我们一起</ThemedText>
                     <View style={styles.titleRow}>
                         <Sparkle style={{ marginRight: 8, marginTop: -10 }} delay={0} size={20} />
                         <ThemedText type="title" style={styles.titleLine2}>成为更好的自己</ThemedText>

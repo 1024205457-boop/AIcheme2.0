@@ -10,6 +10,12 @@ module.exports = {
     newArchEnabled: true,
     ios: {
       supportsTablet: true,
+      infoPlist: {
+        NSAppTransportSecurity: {
+          NSAllowsArbitraryLoads: true,
+          NSAllowsLocalNetworking: true,
+        },
+      },
     },
     android: {
       adaptiveIcon: {
@@ -21,6 +27,8 @@ module.exports = {
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
       package: 'com.anonymous.alcheme',
+      // 允许明文 HTTP 流量（开发环境使用）
+      usesCleartextTraffic: true,
     },
     web: {
       output: 'static',
@@ -31,6 +39,7 @@ module.exports = {
         'expo-camera',
         {
           cameraPermission: 'Allow $(PRODUCT_NAME) to access your camera',
+          microphonePermission: 'Allow $(PRODUCT_NAME) to access your microphone',
         },
       ],
       'expo-router',
