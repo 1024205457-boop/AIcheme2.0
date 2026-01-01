@@ -4,12 +4,149 @@ from pathlib import Path
 from typing import Tuple
 from moviepy import VideoFileClip
 import logging
+import cv2
+import numpy as np
+from ultralytics import YOLO
+from collections import Counter
 
 logger = logging.getLogger(__name__)
+
+EMOTION_LABELS = ['angry', 'disgust', 'fear', 'happy', 'neutral', 'sad', 'surprise']
+
+_seg_model = None
+_modelA = None
+_modelB = None
+
+
+def _get_base_dir() -> str:
+    """获取backend根目录路径"""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_emotion_models():
+    """加载并缓存情绪分析相关模型"""
+    global _seg_model, _modelA, _modelB
+    if _seg_model is None or _modelA is None or _modelB is None:
+        base_dir = _get_base_dir()
+        seg_model_path = os.path.join(base_dir, 'weights', 'Yolo-FaceEmotionAI', 'models', 'yolo11n-seg.pt')
+        modelA_path = os.path.join(base_dir, 'weights', 'YOLO', 'modelA_yolo11s_96.pt')
+        modelB_path = os.path.join(base_dir, 'weights', 'YOLO', 'modelB_yolo11s_128.pt')
+
+        logger.info(f"加载人脸检测模型: {seg_model_path}")
+        logger.info(f"加载情绪识别模型A: {modelA_path}")
+        logger.info(f"加载情绪识别模型B: {modelB_path}")
+
+        _seg_model = YOLO(seg_model_path)
+        _modelA = YOLO(modelA_path)
+        _modelB = YOLO(modelB_path)
+
+    return _seg_model, _modelA, _modelB
+
+
+def _predict_emotion_ensemble(face_image, modelA, modelB):
+    """使用集成模型预测情绪"""
+    try:
+        resultA = modelA.predict(face_image, imgsz=96, verbose=False)
+        probsA = resultA[0].probs.data.cpu().numpy()
+
+        resultB = modelB.predict(face_image, imgsz=128, verbose=False)
+        probsB = resultB[0].probs.data.cpu().numpy()
+
+        avg_probs = (probsA + probsB) / 2.0
+        pred_idx = int(np.argmax(avg_probs))
+        emotion = EMOTION_LABELS[pred_idx]
+        confidence = float(avg_probs[pred_idx])
+
+        return emotion, confidence
+    except Exception as e:
+        logger.error(f"情绪预测失败: {e}")
+        return 'unknown', 0.0
+
+
+def _analyze_emotions_simple(all_emotions):
+    """统计所有检测到的情绪信息"""
+    emotion_counter = Counter(all_emotions)
+    return {
+        'overall_emotions': dict(emotion_counter),
+        'total_detections': len(all_emotions),
+    }
+
+
+def _analyze_video_emotions(video_path, seg_model, modelA, modelB):
+    """分析单个视频的情绪分类"""
+    logger.info(f"开始分析视频情绪: {os.path.basename(video_path)}")
+
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        logger.error(f"无法打开视频文件: {video_path}")
+        return None
+
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    duration = total_frames / fps if fps and fps > 0 else 0
+
+    all_emotions = []
+    processed_frames = 0
+    frame_count = 0
+
+    try:
+        while cap.isOpened():
+            ret, frame = cap.read()
+            if not ret:
+                break
+
+            frame_count += 1
+            if frame_count % 20 != 0:
+                continue
+
+            seg_results = seg_model(frame, verbose=False)
+
+            for r in seg_results:
+                if r.boxes is None or len(r.boxes) == 0:
+                    continue
+
+                for box in r.boxes:
+                    class_id = int(box.cls.item())
+                    if class_id == 0:
+                        x1, y1, x2, y2 = map(int, box.xyxy[0].cpu().numpy())
+                        face_image = frame[y1:y2, x1:x2]
+
+                        if face_image.size > 0:
+                            emotion, confidence = _predict_emotion_ensemble(face_image, modelA, modelB)
+                            if confidence > 0.3:
+                                all_emotions.append(emotion)
+
+            processed_frames += 1
+    except Exception as e:
+        logger.error(f"处理视频时出错: {e}")
+    finally:
+        cap.release()
+        cv2.destroyAllWindows()
+
+    emotion_stats = _analyze_emotions_simple(all_emotions)
+
+    return {
+        'video_name': os.path.basename(video_path),
+        'total_frames': total_frames,
+        'fps': fps,
+        'duration': duration,
+        'processed_frames': processed_frames,
+        'emotion_stats': emotion_stats,
+    }
 
 
 class VideoService:
     """视频处理服务类"""
+
+
+    @staticmethod
+    def analyze_video_emotion(video_path: str) -> dict:
+        """使用YOLO模型对视频进行情绪分析"""
+        seg_model, modelA, modelB = _load_emotion_models()
+        result = _analyze_video_emotions(video_path, seg_model, modelA, modelB)
+        if result is None:
+            raise Exception("视频情绪分析失败")
+        return result
 
     @staticmethod
     def extract_audio(video_path: str, output_dir: str) -> str:
