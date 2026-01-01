@@ -38,7 +38,7 @@ export default function AuthScreen() {
         <ThemedView style={styles.container}>
             {/* 顶部淡渐变背景 */}
             <LinearGradient
-                colors={[theme.tint, 'transparent']}
+                colors={['rgba(247, 187, 56, 1)', 'transparent']}
                 style={styles.backgroundGradient}
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 0.5, y: 1 }}
