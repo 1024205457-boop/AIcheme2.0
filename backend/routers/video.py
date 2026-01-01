@@ -88,7 +88,7 @@ async def transcribe_video(
             language=config.speech_to_text.language
         )
         
-        transcription, error = stt_service.transcribe_audio(audio_path)
+        transcription, error , emotion = stt_service.transcribe_audio(audio_path)
         if error:
             raise HTTPException(status_code=500, detail=f"音频转文字失败: {error}")
         
@@ -119,6 +119,7 @@ async def transcribe_video(
             success=True,
             data={
                 "transcription": transcription,
+                "emotion" : emotion
                 #"openai_result": openai_result,
                 #"prompt_type": prompt_type
             },

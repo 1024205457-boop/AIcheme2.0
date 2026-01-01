@@ -70,7 +70,7 @@ class SpeechToTextService:
         
         return mime_map.get(ext, 'audio/mpeg')  # 默认使用 audio/mpeg
 
-    def transcribe_audio(self, audio_file_path: str) -> Tuple[Optional[str], Optional[str]]:
+    def transcribe_audio(self, audio_file_path: str) -> Tuple[Optional[str], Optional[str], Optional[str]]:
         """
         音频转文字
         
@@ -88,7 +88,7 @@ class SpeechToTextService:
             if not file_path_obj.exists():
                 error_msg = f"音频文件不存在: {audio_file_path}"
                 logger.error(error_msg)
-                return None, error_msg
+                return None, error_msg,None
             
             # 获取 MIME 类型
             audio_mime_type = self._get_mime_type(audio_file_path)
@@ -127,7 +127,7 @@ class SpeechToTextService:
             if response.status_code != 200:
                 error_msg = f"API 调用失败，状态码: {response.status_code}, 响应: {response}"
                 logger.error(error_msg)
-                return None, error_msg
+                return None, error_msg,None
             
             # 提取转录结果
             if hasattr(response, 'output') and response.output:
@@ -135,6 +135,15 @@ class SpeechToTextService:
                 if hasattr(response.output, 'choices') and response.output.choices:
                     choice = response.output.choices[0]
                     if hasattr(choice, 'message') and hasattr(choice.message, 'content'):
+                        
+                        annotation = ""
+                        if hasattr(choice, 'message') and hasattr(choice.message, 'annotations'):
+                            annotation_list = choice.message.annotations
+                            if annotation_list and isinstance(annotation_list,list):
+                                for item in annotation_list:
+                                    if isinstance(item,dict) and 'emotion' in item:
+                                        annotation = item['emotion']
+
                         # content 是一个列表，包含多个内容项
                         content_list = choice.message.content
                         if content_list and isinstance(content_list, list):
@@ -146,7 +155,7 @@ class SpeechToTextService:
                             
                             transcription = ''.join(text_parts)
                             logger.info(f"转录成功，文本长度: {len(transcription)}")
-                            return transcription, None
+                            return transcription, None , annotation
             
             # 如果无法提取结果
             error_msg = f"无法从响应中提取转录结果: {response}"
