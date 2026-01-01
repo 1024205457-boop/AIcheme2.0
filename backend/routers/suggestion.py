@@ -25,8 +25,9 @@ async def generate_suggestion(
     生成生活建议和视频关键词
     
     基于用户的文字内容和情感标签，生成：
-    1. 具体可执行的生活建议
-    2. 3-5个适合该情绪的视频关键词
+    1. 生成结果（主要内容）
+    2. 可尝试的小事（具体可执行的建议列表）
+    3. 推荐视频关键词（3-5个适合该情绪的视频关键词）
     
     需要在请求头中携带有效的JWT token：
     ```
@@ -38,8 +39,9 @@ async def generate_suggestion(
     - emotion_tags: 情感标签列表（可选），如 ["焦虑", "失落"]
     
     返回：
-    - life_suggestions: 生活建议内容
-    - video_keywords: 视频关键词列表
+    - main_content: 生成结果（主要内容）
+    - actionable_suggestions: 可尝试的小事列表
+    - video_keywords: 推荐视频关键词列表
     """
     try:
         config = get_config()

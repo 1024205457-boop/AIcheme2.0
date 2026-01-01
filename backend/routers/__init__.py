@@ -4,6 +4,7 @@ from .video import router as video_router
 from .auth import router as auth_router
 from .guide import router as guide_router
 from .suggestion import router as suggestion_router
+from .memory import router as memory_router
 
 __all__ = [
     "health_router",
@@ -11,4 +12,5 @@ __all__ = [
     "auth_router",
     "guide_router",
     "suggestion_router",
+    "memory_router",
 ]
