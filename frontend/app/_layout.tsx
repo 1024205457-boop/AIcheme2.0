@@ -20,12 +20,14 @@ function RootLayoutNav() {
       const inOnboarding = segments[0] === 'onboarding';
       const inVideoSession = segments[0] === 'video-session';
       const inVideoResult = segments[0] === 'video-result';
+      const inVoiceSession = segments[0] === 'voice-session';
+      const inVoiceResult = segments[0] === 'voice-result';
       const inSuggestionResult = segments[0] === 'suggestion-result';
       const inRitualInteractive = segments[0] === 'ritual-interactive';
       const inLimitedJournal = segments[0] === 'limited-journal';
       const inGuide = segments[0] === 'guide';
 
-      const inSessionFlow = inVideoSession || inVideoResult || inSuggestionResult || inRitualInteractive || inLimitedJournal;
+      const inSessionFlow = inVideoSession || inVideoResult || inVoiceSession || inVoiceResult || inSuggestionResult || inRitualInteractive || inLimitedJournal;
 
       if (!isLoggedIn) {
         if (!inAuthGroup) router.replace('/auth');
@@ -57,6 +59,8 @@ function RootLayoutNav() {
         <Stack.Screen name="guide" options={{ headerShown: false }} />
         <Stack.Screen name="video-session" options={{ headerShown: false }} />
         <Stack.Screen name="video-result" options={{ headerShown: false }} />
+        <Stack.Screen name="voice-session" options={{ headerShown: false }} />
+        <Stack.Screen name="voice-result" options={{ headerShown: false }} />
         <Stack.Screen name="limited-journal" options={{ headerShown: false }} />
         <Stack.Screen name="suggestion-result" options={{ headerShown: false }} />
         <Stack.Screen name="ritual-interactive" options={{ headerShown: false }} />
