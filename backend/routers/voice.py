@@ -22,7 +22,7 @@ router = APIRouter(
 
 @router.post("/process", response_model=TranscriptionResponse)
 async def process_voice(
-    audio: UploadFile = File(..., description="音频文件"),
+    audio: UploadFile = File(None, description="音频文件"),
     current_user: User = Depends(get_current_user)
 ):
     """
@@ -33,6 +33,12 @@ async def process_voice(
     
     支持的音频格式: mp3, wav, m4a, aac, ogg, flac, opus
     """
+    # 检查文件是否上传
+    if audio is None or audio.filename is None:
+        logger.error("未收到音频文件")
+        raise HTTPException(status_code=422, detail="未上传音频文件")
+    
+    logger.info(f"收到音频文件: {audio.filename}, content_type: {audio.content_type}")
     audio_path = None
     start_time = time.time()
 

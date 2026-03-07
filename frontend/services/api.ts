@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 // 网页预览时固定连本机后端；Native 用 app.config 或内网 IP
-const configured = Constants.expoConfig?.extra?.apiBaseUrl || 'http://192.168.2.126:8000';
+const configured = Constants.expoConfig?.extra?.apiBaseUrl || 'http://172.16.111.210:8000';
 const isWeb = Platform.OS === 'web';
 const API_BASE_URL = isWeb ? 'http://127.0.0.1:8000' : configured;
 
@@ -130,7 +130,11 @@ class ApiService {
         if (Platform.OS === 'android' && uri.startsWith('file://') === false) {
             uri = uri.startsWith('/') ? `file://${uri}` : uri;
         }
-        const safeName = file.name.endsWith('.mp4') ? file.name : `${file.name.replace(/\.[^.]+$/, '')}.mp4`;
+        // 保持原始文件扩展名，只对视频文件强制使用 .mp4
+        let safeName = file.name;
+        if (fieldName === 'video' && !file.name.endsWith('.mp4')) {
+            safeName = `${file.name.replace(/\.[^.]+$/, '')}.mp4`;
+        }
 
         console.log('上传文件到:', url);
         console.log('文件 URI:', uri, 'name:', safeName);
@@ -138,11 +142,20 @@ class ApiService {
 
         try {
             const formData = new FormData();
-            formData.append(fieldName, {
-                uri,
-                type: file.type,
-                name: safeName,
-            } as unknown as Blob);
+            
+            // Web 平台需要特殊处理文件上传
+            if (isWeb) {
+                // 从 blob URL 获取文件
+                const response = await fetch(uri);
+                const blob = await response.blob();
+                formData.append(fieldName, blob, safeName);
+            } else {
+                formData.append(fieldName, {
+                    uri,
+                    type: file.type,
+                    name: safeName,
+                } as unknown as Blob);
+            }
 
             const headers: Record<string, string> = {
                 Accept: 'application/json',
@@ -172,6 +185,7 @@ class ApiService {
 
             const responseText = await response.text();
             console.log('上传响应状态:', response.status);
+            console.log('上传响应内容:', responseText);
 
             if (response.status >= 200 && response.status < 300) {
                 try {
@@ -182,9 +196,13 @@ class ApiService {
             }
             let errorDetail = `上传失败: ${response.status}`;
             try {
-                const errorData = JSON.parse(responseText) as { detail?: string };
+                const errorData = JSON.parse(responseText) as { detail?: string; message?: string };
                 if (errorData.detail) errorDetail = errorData.detail;
-            } catch (_) {}
+                else if (errorData.message) errorDetail = errorData.message;
+                else errorDetail = responseText;
+            } catch (_) {
+                errorDetail = responseText || `上传失败: ${response.status}`;
+            }
             throw new Error(errorDetail);
         } catch (error) {
             console.error('上传出错:', error);
